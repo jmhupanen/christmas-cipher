@@ -1,3 +1,4 @@
+import { ElfSpeech, cloudEnabled } from "./speech";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "@fontsource/fraunces/latin-700.css";
@@ -43,6 +44,8 @@ const en = {
   unavailable: "Open the app over HTTPS or localhost to use the cipher.",
   speech:
     "No matching voice is available. Check your device’s speech settings.",
+  consent: "Send this wish as plain text via Cloudflare to Microsoft Azure for the elf voice? Your password stays here. Cancel uses your device voice, which may also work online.",
+  cloud: "The optional Azure voice sends your wish via Cloudflare to Microsoft.",
   privacy: "Your device may use an online voice.",
   motion: "Animations",
   note: "A playful cipher for Christmas cards. Keep sensitive information out.",
@@ -86,6 +89,8 @@ const fi: typeof en = {
     "Käytä suomen tai englannin kirjaimia, numeroita ja välimerkkejä. Poista emojit ja muut erikoismerkit.",
   unavailable: "Käytä HTTPS-yhteyttä tai localhost-osoitetta.",
   speech: "Sopivaa ääntä ei löytynyt. Tarkista laitteen puheasetukset.",
+  consent: "Lähetetäänkö toive selväkielisenä Cloudflaren kautta Microsoft Azurelle tontun luettavaksi? Salasana pysyy laitteellasi. Peruuta käyttää laitteen ääntä, joka voi myös käyttää verkkopalvelua.",
+  cloud: "Valinnainen Azure-ääni lähettää toiveesi Cloudflaren kautta Microsoftille.",
   privacy: "Laitteen puhetoiminto voi käyttää verkkopalvelua.",
   motion: "Animaatiot",
   note: "Leikkimielinen salakirjoitus joulukortteihin. Älä käytä arkaluonteisille tiedoille.",
@@ -158,7 +163,8 @@ function App() {
   const [error, setError] = useState<keyof typeof en>();
   const [speaking, setSpeaking] = useState(false);
   const [copied, setCopied] = useState(false);
-  const active = useRef<SpeechSynthesisUtterance | null>(null);
+  const [speech] = useState(() => new ElfSpeech());
+  const [loading, setLoading] = useState(false);
   const output = useRef<HTMLHeadingElement>(null);
   const message = write ? draft : result;
   let length = 0,
@@ -178,56 +184,33 @@ function App() {
   }, [result]);
   useEffect(() => {
     window.speechSynthesis?.getVoices();
-    window.addEventListener("pagehide", stop);
-    return () => window.removeEventListener("pagehide", stop);
-  }, []);
-  function stop() {
-    if (active.current) {
-      active.current = null;
-      window.speechSynthesis?.cancel();
-    }
+    window.addEventListener("pagehide", resetSpeech);
+    return () => {
+      window.removeEventListener("pagehide", resetSpeech);
+      speech.clear();
+    };
+  }, [speech]);
+  function resetSpeech() {
+    speech.clear();
+    setLoading(false);
     setSpeaking(false);
   }
   function speak() {
-    if (speaking) return stop();
-    setError(undefined);
-    try {
-      const synth = window.speechSynthesis;
-      const voices = synth.getVoices();
-      const matches = voices.filter(
-        (v) => v.lang.toLowerCase().split(/[-_]/)[0] === lang,
-      );
-      if (voices.length && !matches.length) return setError("speech");
-      const utterance = new SpeechSynthesisUtterance(message);
-      utterance.voice =
-        matches.find((v) => v.localService) ?? matches[0] ?? null;
-      utterance.lang =
-        utterance.voice?.lang ?? (lang === "fi" ? "fi-FI" : "en-US");
-      utterance.pitch = 1.23;
-      utterance.rate = 0.95;
-      active.current = utterance;
-      utterance.onend = () => {
-        if (active.current === utterance) {
-          active.current = null;
-          setSpeaking(false);
-        }
-      };
-      utterance.onerror = () => {
-        if (active.current === utterance) {
-          active.current = null;
-          setSpeaking(false);
-          setError("speech");
-        }
-      };
-      setSpeaking(true);
-      synth.speak(utterance);
-    } catch {
-      stop();
-      setError("speech");
+    if (speaking || loading) {
+      speech.stop();
+      setLoading(false);
+      setSpeaking(false);
+      return;
     }
+    setError(undefined);
+    void speech.read(message, lang, t.consent, (state) => {
+      setLoading(state === "loading");
+      setSpeaking(state === "playing");
+      if (state === "error") setError("speech");
+    });
   }
   function clear() {
-    stop();
+    resetSpeech();
     setError(undefined);
     setCopied(false);
     setShow(false);
@@ -236,7 +219,7 @@ function App() {
   }
   async function submit() {
     if (busy) return;
-    stop();
+    resetSpeech();
     setError(undefined);
     setBusy(true);
     try {
@@ -261,12 +244,12 @@ function App() {
     <button
       type="button"
       className="audio"
-      title={t.privacy}
+      title={cloudEnabled ? t.cloud : t.privacy}
       disabled={!message.trim() || busy || unsupported}
       onClick={speak}
     >
-      <Icon name={speaking ? "stop" : "sound"} />
-      {speaking ? t.stop : t.read}
+      <Icon name={speaking || loading ? "stop" : "sound"} />
+      {speaking || loading ? t.stop : t.read}
     </button>
   );
   const warning = unsupported ? "unsupported" : error;
@@ -291,7 +274,7 @@ function App() {
               key={l}
               aria-pressed={lang === l}
               onClick={() => {
-                stop();
+                resetSpeech();
                 setLang(l);
                 save("lang", l);
                 setError(undefined);
@@ -345,7 +328,7 @@ function App() {
                   spellCheck={write}
                   autoCapitalize={write ? "sentences" : "characters"}
                   onChange={(e) => {
-                    stop();
+                    resetSpeech();
                     setError(undefined);
                     (write ? setDraft : setCode)(e.target.value);
                   }}
@@ -443,7 +426,7 @@ function App() {
         </aside>
       </main>
       <footer>
-        {t.note} {t.privacy}
+        {t.note} {cloudEnabled && t.cloud} {t.privacy}
       </footer>
     </div>
   );

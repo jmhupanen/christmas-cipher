@@ -1,0 +1,13 @@
+name = "christmas-cipher-speech"
+main = "index.ts"
+compatibility_date = "2025-10-01"
+workers_dev = true
+
+[vars]
+ALLOWED_ORIGINS = "https://jmhupanen.github.io,https://juho.page,https://www.juho.page"
+AZURE_REGION = "swedencentral"
+
+[[ratelimits]]
+name = "SPEECH_LIMIT"
+namespace_id = "1001"
+simple = { limit = 10, period = 60 }
