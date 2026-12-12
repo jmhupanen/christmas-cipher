@@ -28,6 +28,7 @@ test.each([["fi", "fi-FI-SelmaNeural"], ["en", "en-US-JennyNeural"]])(
     expect(await response.text()).toBe("audio");
     const [url, options] = azure.mock.calls[0];
     expect(url).toBe("https://westeurope.tts.speech.microsoft.com/cognitiveservices/v1");
+    expect(options.redirect).toBe("manual");
     expect(options.body).toContain(voice);
     expect(options.body).toContain("A &amp; &lt;B&gt;");
   },
@@ -65,3 +66,12 @@ test.each(["http://juho.page", "https://other.juho.page", "https://juho.page.exa
     expect(response.headers.has("Access-Control-Allow-Origin")).toBe(false);
   },
 );
+
+test("rejects Azure redirects without forwarding the key", async () => {
+  const azure = vi.fn(async () => Response.redirect("https://other.example/"));
+  vi.stubGlobal("fetch", azure);
+  const response = await worker.fetch(request({ lang: "fi", text: "Joulu" }), env);
+  expect(response.status).toBe(502);
+  expect(response.headers.has("location")).toBe(false);
+  expect(azure).toHaveBeenCalledTimes(1);
+});

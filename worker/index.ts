@@ -62,7 +62,8 @@ export default {
         `https://${env.AZURE_REGION}.tts.speech.microsoft.com/cognitiveservices/v1`,
         {
           method: "POST",
-          redirect: "error",
+          // Do not forward the speech key on redirects. Non-2xx responses fail below.
+          redirect: "manual",
           headers: {
             "Ocp-Apim-Subscription-Key": env.AZURE_SPEECH_KEY,
             "Content-Type": "application/ssml+xml",
