@@ -45,7 +45,10 @@ const en = {
   unavailable: "Open the app over HTTPS or localhost to use the cipher.",
   speech:
     "No matching voice is available. Check your device’s speech settings.",
-  consent: "Send this wish as plain text via Cloudflare to Microsoft Azure for the elf voice? Your password stays here. Cancel uses your device voice, which may also work online.",
+  voiceTitle: "Choose a voice",
+  consent: "The elf voice sends your wish as plain text and your language via Cloudflare to Microsoft Azure. Your password stays on this device. Your device’s voice may also use an online service.",
+  azureVoice: "Use Azure elf voice",
+  deviceVoice: "Use device voice",
   cloud: "The optional Azure voice sends your wish via Cloudflare to Microsoft.",
   voiceLimit: `This wish exceeds the ${AZURE_CHARACTER_LIMIT}-character limit for Azure. Read aloud will use your device’s voice.`,
   privacy: "Your device may use an online voice.",
@@ -91,7 +94,10 @@ const fi: typeof en = {
     "Käytä suomen tai englannin kirjaimia, numeroita ja välimerkkejä. Poista emojit ja muut erikoismerkit.",
   unavailable: "Käytä HTTPS-yhteyttä tai localhost-osoitetta.",
   speech: "Sopivaa ääntä ei löytynyt. Tarkista laitteen puheasetukset.",
-  consent: "Lähetetäänkö toivotus selväkielisenä Cloudflaren kautta Microsoft Azurelle tontun luettavaksi? Salasana pysyy laitteellasi. Peruuta käyttää laitteen ääntä, joka voi myös käyttää verkkopalvelua.",
+  voiceTitle: "Valitse ääni",
+  consent: "Jos valitset tontun äänen, toivotuksesi lähetetään selväkielisenä kielivalintasi kanssa Cloudflaren kautta Microsoft Azurelle. Salasana pysyy laitteellasi. Myös laitteen ääni voi käyttää verkkopalvelua.",
+  azureVoice: "Käytä Azuren tonttuääntä",
+  deviceVoice: "Käytä laitteen ääntä",
   cloud: "Valinnainen Azure-ääni lähettää toivotuksesi Cloudflaren kautta Microsoftille.",
   voiceLimit: `Toivotus ylittää Azuren ${AZURE_CHARACTER_LIMIT} merkin rajan. Ääneen lukemiseen käytetään laitteen ääntä.`,
   privacy: "Laitteen puhetoiminto voi käyttää verkkopalvelua.",
@@ -168,6 +174,7 @@ function App() {
   const [copied, setCopied] = useState(false);
   const [speech] = useState(() => new ElfSpeech());
   const [loading, setLoading] = useState(false);
+  const voiceDialog = useRef<HTMLDialogElement>(null);
   const output = useRef<HTMLHeadingElement>(null);
   const message = write ? draft : result;
   let length = 0,
@@ -194,6 +201,7 @@ function App() {
     };
   }, [speech]);
   function resetSpeech() {
+    voiceDialog.current?.close();
     speech.clear();
     setLoading(false);
     setSpeaking(false);
@@ -205,8 +213,13 @@ function App() {
       setSpeaking(false);
       return;
     }
+    readWish();
+  }
+  function readWish(voice?: "azure" | "device") {
+    voiceDialog.current?.close();
     setError(undefined);
-    void speech.read(message, lang, t.consent, (state) => {
+    void speech.read(message, lang, voice, (state) => {
+      if (state === "consent") return voiceDialog.current?.showModal();
       setLoading(state === "loading");
       setSpeaking(state === "playing");
       if (state === "error") setError("speech");
@@ -439,6 +452,26 @@ function App() {
           />
         </aside>
       </main>
+      <dialog
+        className="voice-dialog"
+        ref={voiceDialog}
+        aria-labelledby="voice-title"
+        aria-describedby="voice-description"
+        onCancel={(event) => {
+          event.preventDefault();
+          readWish("device");
+        }}
+      >
+        <h2 id="voice-title">{t.voiceTitle}</h2>
+        <p id="voice-description">{t.consent}</p>
+        <button onClick={() => readWish("device")}>
+          <Icon name="sound" />
+          {t.deviceVoice}
+        </button>
+        <button className="primary" onClick={() => readWish("azure")}>
+          {t.azureVoice}
+        </button>
+      </dialog>
       <footer>
         {t.note} {cloudEnabled && t.cloud} {t.privacy}
       </footer>

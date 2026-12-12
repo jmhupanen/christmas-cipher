@@ -21,14 +21,14 @@ export class ElfSpeech {
   async read(
     text: string,
     lang: string,
-    prompt: string,
-    status: (state: "loading" | "playing" | "idle" | "error") => void,
+    voice: "azure" | "device" | undefined,
+    status: (state: "consent" | "loading" | "playing" | "idle" | "error") => void,
   ) {
     this.stop();
     const cached = this.cache?.text === text && this.cache.lang === lang
       ? this.cache.audio : undefined;
-    if (endpoint && text.length <= AZURE_CHARACTER_LIMIT && window.AudioContext &&
-        (cached || window.confirm(prompt))) {
+    if (voice !== "device" && endpoint && text.length <= AZURE_CHARACTER_LIMIT && window.AudioContext) {
+      if (!cached && !voice) return status("consent");
       const controller = new AbortController();
       let source: AudioBufferSourceNode | undefined;
       const cancel = () => {

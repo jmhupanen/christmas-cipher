@@ -5,11 +5,6 @@ test.skip(process.env.VITE_SPEECH_URL !== endpoint, "Requires mock speech build"
 
 test("cloud consent, replay, stop and device fallback", async ({ page }) => {
   const requests: unknown[] = [];
-  let prompts = 0;
-  page.on("dialog", async (dialog) => {
-    prompts++;
-    await dialog.accept();
-  });
   await page.addInitScript(() => {
     Object.defineProperty(window, "speechSynthesis", {
       value: {
@@ -44,19 +39,25 @@ test("cloud consent, replay, stop and device fallback", async ({ page }) => {
   await page.getByText("FI", { exact: true }).click();
   const button = page.locator(".audio");
   await button.click();
+  const dialog = page.getByRole("dialog", { name: "Valitse ääni" });
+  await expect(dialog).toBeVisible();
+  expect(requests).toHaveLength(0);
+  const azure = dialog.getByRole("button", { name: "Käytä Azuren tonttuääntä" });
+  await azure.click();
+  await expect(button).toHaveText("Pysäytä");
   await expect(button).toHaveText("Lue ääneen");
   await button.click();
   await expect(button).toHaveText("Pysäytä");
   await button.click();
-  expect(prompts).toBe(1);
+  await expect(dialog).toBeHidden();
   expect(requests).toEqual([{ text: "Joulu", lang: "fi" }]);
   await page.locator("#text").fill("Toivotus");
   await button.click();
+  await azure.click();
   await expect(page.locator("body")).toHaveAttribute("data-spoken", "Toivotus");
 });
 
 test("stopping an outstanding request prevents fallback", async ({ page }) => {
-  page.on("dialog", dialog => dialog.accept());
   await page.route(endpoint, async route => {
     await page.getByRole("button", { name: "Stop" }).click();
     await route.fulfill({ status: 503 });
@@ -64,16 +65,12 @@ test("stopping an outstanding request prevents fallback", async ({ page }) => {
   await page.goto("/");
   await page.locator("#text").fill("Wish");
   await page.locator(".audio").click();
+  await page.getByRole("button", { name: "Use Azure elf voice" }).click();
   await expect(page.locator(".audio")).toHaveText("Read aloud");
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
 test("Azure limit follows the draft and the opened wish", async ({ page }) => {
-  let prompts = 0;
-  page.on("dialog", dialog => {
-    prompts++;
-    return dialog.dismiss();
-  });
   await page.addInitScript(() => {
     Object.defineProperty(window, "speechSynthesis", {
       value: {
@@ -91,11 +88,18 @@ test("Azure limit follows the draft and the opened wish", async ({ page }) => {
   await expect(notice).toContainText("500-character limit");
   await page.locator(".audio").click();
   await expect(page.locator("body")).toHaveAttribute("data-spoken", wish);
-  expect(prompts).toBe(0);
+  await expect(page.getByRole("dialog")).toBeHidden();
   await field.fill(wish.slice(1));
   await expect(notice).toBeHidden();
   await page.locator(".audio").click();
-  expect(prompts).toBe(1);
+  await page.getByRole("button", { name: "Use device voice" }).click();
+  await expect(page.locator("body")).toHaveAttribute("data-spoken", wish.slice(1));
+  await field.fill("Another wish");
+  await page.locator(".audio").click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".audio")).toBeFocused();
+  await expect(page.locator("body")).toHaveAttribute("data-spoken", "Another wish");
   await field.fill(wish);
   await page.locator("#password").fill("secret");
   await page.locator("#password").press("Enter");

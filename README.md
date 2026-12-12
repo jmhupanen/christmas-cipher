@@ -10,7 +10,7 @@ Run `npm ci` and `npm run dev` with Node 22.12+ or 24+. Use localhost for develo
 
 Choose EN or FI to set the interface and voice, enter a wish and password, and seal the wish. Copy the groups of five onto the card with the app address. Share the password separately. The recipient chooses Open a wish and types the groups and password. Spaces and hyphens between groups are optional. Passwords are case sensitive and surrounding spaces matter.
 
-The app saves only language and animation preferences. The device voice may process speech online. With Azure configured, Read aloud asks before sending the plain wish and language through Cloudflare to Microsoft. Cancel uses device speech. The password and card code stay in the browser. The app keeps the latest decoded audio in memory for replay and clears it when the text, card or language changes.
+The app saves only language and animation preferences. The device voice may process speech online. With Azure configured, Read aloud asks before sending the plain wish and language through Cloudflare to Microsoft. Choosing the device voice or pressing Escape uses device speech. The password and card code stay in the browser. The app keeps the latest decoded audio in memory for replay and clears it when the text, card or language changes.
 
 ## Optional Azure elf voice
 
