@@ -50,9 +50,9 @@ test("cloud consent, replay, stop and device fallback", async ({ page }) => {
   await button.click();
   expect(prompts).toBe(1);
   expect(requests).toEqual([{ text: "Joulu", lang: "fi" }]);
-  await page.locator("#text").fill("Toive");
+  await page.locator("#text").fill("Toivotus");
   await button.click();
-  await expect(page.locator("body")).toHaveAttribute("data-spoken", "Toive");
+  await expect(page.locator("body")).toHaveAttribute("data-spoken", "Toivotus");
 });
 
 test("stopping an outstanding request prevents fallback", async ({ page }) => {
