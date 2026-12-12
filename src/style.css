@@ -236,6 +236,14 @@ label {
   padding: 5px 0 5px 6px;
   gap: 6px;
 }
+.voice-limit:not(:empty) {
+  margin: 4px 0 12px;
+  padding: 6px 10px;
+  border-left: 3px solid #bc812a;
+  background: #fff0cc;
+  color: #664315;
+  font-size: 15px;
+}
 .audio:disabled {
   opacity: 0.72;
 }

@@ -1,3 +1,4 @@
+import { AZURE_CHARACTER_LIMIT } from "../speechLimit";
 import { ElfSpeech, cloudEnabled } from "./speech";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -46,6 +47,7 @@ const en = {
     "No matching voice is available. Check your device’s speech settings.",
   consent: "Send this wish as plain text via Cloudflare to Microsoft Azure for the elf voice? Your password stays here. Cancel uses your device voice, which may also work online.",
   cloud: "The optional Azure voice sends your wish via Cloudflare to Microsoft.",
+  voiceLimit: `This wish exceeds the ${AZURE_CHARACTER_LIMIT}-character limit for Azure. Read aloud will use your device’s voice.`,
   privacy: "Your device may use an online voice.",
   motion: "Animations",
   note: "A playful cipher for Christmas cards. Keep sensitive information out.",
@@ -91,6 +93,7 @@ const fi: typeof en = {
   speech: "Sopivaa ääntä ei löytynyt. Tarkista laitteen puheasetukset.",
   consent: "Lähetetäänkö toivotus selväkielisenä Cloudflaren kautta Microsoft Azurelle tontun luettavaksi? Salasana pysyy laitteellasi. Peruuta käyttää laitteen ääntä, joka voi myös käyttää verkkopalvelua.",
   cloud: "Valinnainen Azure-ääni lähettää toivotuksesi Cloudflaren kautta Microsoftille.",
+  voiceLimit: `Toivotus ylittää Azuren ${AZURE_CHARACTER_LIMIT} merkin rajan. Ääneen lukemiseen käytetään laitteen ääntä.`,
   privacy: "Laitteen puhetoiminto voi käyttää verkkopalvelua.",
   motion: "Animaatiot",
   note: "Leikkimielinen salakirjoitus joulukortteihin. Älä käytä arkaluonteisille tiedoille.",
@@ -240,11 +243,18 @@ function App() {
       setBusy(false);
     }
   }
+  const overLimit = cloudEnabled && message.length > AZURE_CHARACTER_LIMIT;
+  const voiceNotice = (
+    <div id="voice-limit" role="status" className="voice-limit">
+      {overLimit && t.voiceLimit}
+    </div>
+  );
   const audio = (
     <button
       type="button"
       className="audio"
-      title={cloudEnabled ? t.cloud : t.privacy}
+      aria-describedby={overLimit ? "voice-limit" : undefined}
+      title={cloudEnabled && !overLimit ? t.cloud : t.privacy}
       disabled={!message.trim() || busy || unsupported}
       onClick={speak}
     >
@@ -340,6 +350,7 @@ function App() {
                     </>
                   )}
                 </div>
+                {write && voiceNotice}
                 <label htmlFor="password">{t.pass}</label>
                 <div className="password">
                   <Icon name="lock" />
@@ -394,7 +405,10 @@ function App() {
                     </button>
                   </>
                 ) : (
-                  audio
+                  <>
+                    {audio}
+                    {voiceNotice}
+                  </>
                 )}
                 <div className="actions">
                   {write && <button onClick={clear}>{t.edit}</button>}

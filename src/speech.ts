@@ -1,3 +1,5 @@
+import { AZURE_CHARACTER_LIMIT } from "../speechLimit";
+
 const endpoint = import.meta.env.VITE_SPEECH_URL;
 export const cloudEnabled = Boolean(endpoint);
 
@@ -25,7 +27,7 @@ export class ElfSpeech {
     this.stop();
     const cached = this.cache?.text === text && this.cache.lang === lang
       ? this.cache.audio : undefined;
-    if (endpoint && text.length <= 500 && window.AudioContext &&
+    if (endpoint && text.length <= AZURE_CHARACTER_LIMIT && window.AudioContext &&
         (cached || window.confirm(prompt))) {
       const controller = new AbortController();
       let source: AudioBufferSourceNode | undefined;

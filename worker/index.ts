@@ -1,3 +1,5 @@
+import { AZURE_CHARACTER_LIMIT } from "../speechLimit";
+
 interface Env {
   ALLOWED_ORIGINS: string;
   AZURE_REGION: string;
@@ -48,7 +50,7 @@ export default {
       return empty(400);
     }
     const { text, lang } = input ?? {};
-    if (typeof text !== "string" || !text.trim() || text.length > 500 ||
+    if (typeof text !== "string" || !text.trim() || text.length > AZURE_CHARACTER_LIMIT ||
         (lang !== "en" && lang !== "fi")) return empty(400);
 
     const key = request.headers.get("CF-Connecting-IP") ?? "local";

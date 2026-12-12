@@ -1,0 +1,1 @@
+export const AZURE_CHARACTER_LIMIT = 500;

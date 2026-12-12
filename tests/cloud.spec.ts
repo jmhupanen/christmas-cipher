@@ -67,3 +67,45 @@ test("stopping an outstanding request prevents fallback", async ({ page }) => {
   await expect(page.locator(".audio")).toHaveText("Read aloud");
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
+
+test("Azure limit follows the draft and the opened wish", async ({ page }) => {
+  let prompts = 0;
+  page.on("dialog", dialog => {
+    prompts++;
+    return dialog.dismiss();
+  });
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "speechSynthesis", {
+      value: {
+        getVoices: () => [],
+        speak: (u: SpeechSynthesisUtterance) => document.body.dataset.spoken = u.text,
+        cancel: () => {},
+      },
+    });
+  });
+  await page.goto("/");
+  const field = page.locator("#text");
+  const notice = page.locator("#voice-limit");
+  const wish = "a".repeat(501);
+  await field.fill(wish);
+  await expect(notice).toContainText("500-character limit");
+  await page.locator(".audio").click();
+  await expect(page.locator("body")).toHaveAttribute("data-spoken", wish);
+  expect(prompts).toBe(0);
+  await field.fill(wish.slice(1));
+  await expect(notice).toBeHidden();
+  await page.locator(".audio").click();
+  expect(prompts).toBe(1);
+  await field.fill(wish);
+  await page.locator("#password").fill("secret");
+  await page.locator("#password").press("Enter");
+  const code = await page.locator(".output").innerText();
+  await page.reload();
+  await page.getByText("Open a wish", { exact: true }).click();
+  await field.fill(code);
+  await page.locator("#password").fill("secret");
+  await page.locator("#password").press("Enter");
+  await expect(notice).toContainText("500-character limit");
+  await page.getByText("FI", { exact: true }).click();
+  await expect(notice).toContainText("500 merkin");
+});
